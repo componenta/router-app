@@ -121,7 +121,7 @@ describe('router app ConfigProvider', function () {
         expect($resolver)->toBeInstanceOf(InterceptedRouteHandlerResolver::class);
     });
 
-    it('registers routing middleware from the bootloader after default priority middleware', function () {
+    it('registers match and dispatch in order at routing priority', function () {
         $target = new RouterAppBootTarget();
         $bootloader = new RoutingBootloader();
 

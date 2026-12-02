@@ -63,6 +63,7 @@ callables and non-exportable values keep source resolution. Source exceptions
 propagate normally.
 
 The intercepted handler resolver obtains the application's `Responder` lazily.
+Router App supports HTTP Responder 2 and 3.
 Handlers and callbacks returning a PSR response, middleware or request handler
 work without configuring its HTTP factories. A result that needs normalization
 uses the registered responder, including an already lazy instance. Configuration
