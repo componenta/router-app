@@ -36,9 +36,6 @@
             "config-providers": [
                 "Componenta\\Http\\Router\\App\\ConfigProvider"
             ]
-        },
-        "branch-alias": {
-            "dev-refactor/unified-application-build-2026-11-27": "6.0.x-dev"
         }
     },
     "require-dev": {
