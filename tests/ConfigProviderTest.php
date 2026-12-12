@@ -9,6 +9,8 @@ use Componenta\App\Boot\Target\HttpBootTargetInterface;
 use Componenta\App\Scope;
 use Componenta\Config\Config;
 use Componenta\Config\ContainerValue;
+use Componenta\Config\Environment;
+use Componenta\Config\Exception\InvalidContainerValueException;
 use Componenta\Config\ConfigKey as DependencyConfigKey;
 use Componenta\Http\Middleware\ConfigKey as MiddlewareConfigKey;
 use Componenta\Http\Router\App\Boot\RoutingBootloader;
@@ -113,12 +115,26 @@ describe('router app ConfigProvider', function () {
     });
 
     it('builds the intercepted route handler resolver from the interceptor pipeline service', function () {
-        $resolver = (new InterceptedRouteHandlerResolverFactory())(new RouterAppFactoryTestContainer([
+        $services = new RouterAppFactoryTestContainer([
             CallableExecutorInterface::class => new RouterAppFactoryCallableExecutor(),
             PipelineInterface::class => $this->createStub(PipelineInterface::class),
-        ]));
+        ]);
+        $resolver = (new InterceptedRouteHandlerResolverFactory())(
+            new ContainerValue($services, new Config([], new Environment([]))),
+        );
 
         expect($resolver)->toBeInstanceOf(InterceptedRouteHandlerResolver::class);
+    });
+
+    it('reports the pipeline ID when its service has the wrong type', function (): void {
+        $services = new RouterAppFactoryTestContainer([
+            CallableExecutorInterface::class => new RouterAppFactoryCallableExecutor(),
+            PipelineInterface::class => new stdClass(),
+        ]);
+        $container = new ContainerValue($services, new Config([], new Environment([])));
+
+        expect(fn () => (new InterceptedRouteHandlerResolverFactory())($container))
+            ->toThrow(InvalidContainerValueException::class, PipelineInterface::class);
     });
 
     it('registers match and dispatch in order at routing priority', function () {

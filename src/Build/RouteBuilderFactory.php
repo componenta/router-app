@@ -10,9 +10,9 @@ final readonly class RouteBuilderFactory
 {
     public function __invoke(ContainerValue $container): RouteBuilder
     {
-        $compiler = $container->get(CompilerInterface::class, CompilerInterface::class);
+        $compiler = $container->get(CompilerInterface::class);
         return new RouteBuilder(
-            $container->get(AttributeRouteLocator::class, AttributeRouteLocator::class),
+            $container->get(AttributeRouteLocator::class),
             new RouteCacheGenerator($compiler),
         );
     }

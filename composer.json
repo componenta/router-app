@@ -9,7 +9,7 @@
         "componenta/app-console": "^6.0",
         "componenta/app-http": "^4.0",
         "componenta/class-finder": "^2.2",
-        "componenta/config": "^4.0",
+        "componenta/config": "^4.1",
         "componenta/di": "^6.0",
         "componenta/http-responder": "^2.0 || ^3.0",
         "componenta/interceptor": "^4.0",

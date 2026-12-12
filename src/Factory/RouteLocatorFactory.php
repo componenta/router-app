@@ -18,7 +18,7 @@ final readonly class RouteLocatorFactory
 {
     public function __invoke(ContainerValue $container): RouteLocatorInterface
     {
-        $source = static fn (): AttributeRouteLocator => $container->get(AttributeRouteLocator::class, AttributeRouteLocator::class);
+        $source = static fn (): AttributeRouteLocator => $container->get(AttributeRouteLocator::class);
         if ($container->has(AppConfigKey::PREPARED_BUILD)) {
             $prepared = $container->get(AppConfigKey::PREPARED_BUILD, PreparedBuild::class);
             if ($prepared->isRequired(RouteBuilder::ARTIFACT_ID)) {

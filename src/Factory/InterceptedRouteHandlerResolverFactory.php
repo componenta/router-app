@@ -4,16 +4,16 @@ declare(strict_types=1);
 
 namespace Componenta\Http\Router\App\Factory;
 
+use Componenta\Config\ContainerValue;
 use Componenta\DI\CallableExecutorInterface;
 use Componenta\Http\Responder;
 use Componenta\Http\Router\App\Resolver\InterceptedRouteHandlerResolver;
 use Componenta\Interceptor\PipelineInterface;
-use Psr\Container\ContainerInterface;
 use ReflectionClass;
 
 final readonly class InterceptedRouteHandlerResolverFactory
 {
-    public function __invoke(ContainerInterface $container): InterceptedRouteHandlerResolver
+    public function __invoke(ContainerValue $container): InterceptedRouteHandlerResolver
     {
         $responder = null;
         if ($container->has(Responder::class)) {

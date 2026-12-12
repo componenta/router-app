@@ -1,7 +1,9 @@
 # Componenta Router App
 
 Registers attribute routes, HTTP routing middleware, intercepted route handlers
-and the `router:list` command. Requires App 6, Config 4, DI 6, Router 4 and PHP 8.5.13+.
+and the `router:list` command. Requires App 6, Config 4.1, DI 6, Router 4 and PHP 8.5.13+.
+
+DI factories take `Componenta\Config\ContainerValue`. The intercepted handler checks the executor and pipeline types at construction and loads the responder only when a result needs normalization.
 
 Register both `Componenta\Http\Router\ConfigProvider` and
 `Componenta\Http\Router\App\ConfigProvider` through the usual provider list.

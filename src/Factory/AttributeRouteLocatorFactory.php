@@ -14,13 +14,11 @@ final readonly class AttributeRouteLocatorFactory
 {
     public function __invoke(ContainerValue $container): AttributeRouteLocator
     {
-        $paths = $container->get(PathResolverInterface::class, PathResolverInterface::class);
+        $paths = $container->get(PathResolverInterface::class);
         return new AttributeRouteLocator(
             new RouteLocator($paths->resolve($container->config->string(ConfigKey::ROUTES_FILE)),
-                $container->get(CompilerInterface::class, CompilerInterface::class), useCache: false),
-            $container->has(AppConfigKey::DISCOVERY_SOURCE)
-                ? $container->get(AppConfigKey::DISCOVERY_SOURCE, ClassIteratorInterface::class)
-                : null,
+                $container->get(CompilerInterface::class), useCache: false),
+            $container->find(AppConfigKey::DISCOVERY_SOURCE, type: ClassIteratorInterface::class),
         );
     }
 }
