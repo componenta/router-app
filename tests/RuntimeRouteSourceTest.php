@@ -58,20 +58,20 @@ PHP);
                 ->and($routes->generate($routes, 'attribute', ['id' => 7]))->toBe('/attribute/7')
                 ->and($routes->match($routes, '/attribute/7', 'GET')->parameters)->toBe(['id' => 7]);
         };
-        $assertRoutes($container('production')->get(RouteLocatorInterface::class)->getRoutes(), '/initial');
+        $assertRoutes($container('production')->service(RouteLocatorInterface::class)->getRoutes(), '/initial');
         foreach (['/initial', '/updated'] as $prefix) {
             file_put_contents($root . '/prefix.txt', $prefix);
-            expect((new CommandTester($container('production')->get(BuildCommand::class)))->execute([]))->toBe(0)
+            expect((new CommandTester($container('production')->service(BuildCommand::class)))->execute([]))->toBe(0)
                 ->and(BuildFixture::store($root)->load() !== null)->toBeTrue();
-            $built = $container('production')->get(RouteLocatorInterface::class)->getRoutes();
+            $built = $container('production')->service(RouteLocatorInterface::class)->getRoutes();
             expect($built)->toBeInstanceOf(CompiledRoutes::class);
             $assertRoutes($built, $prefix);
-            $assertRoutes($container('development')->get(RouteLocatorInterface::class)->getRoutes(), $prefix);
-            $assertRoutes($container('production', false)->get(RouteLocatorInterface::class)->getRoutes(), $prefix);
+            $assertRoutes($container('development')->service(RouteLocatorInterface::class)->getRoutes(), $prefix);
+            $assertRoutes($container('production', false)->service(RouteLocatorInterface::class)->getRoutes(), $prefix);
         }
         file_put_contents($root . '/prefix.txt', '/recovery');
-        $assertRoutes($container('production')->get(RouteLocatorInterface::class)->getRoutes(), '/updated');
-        $recovery = $container('production', forceSource: true)->get(RouteLocatorInterface::class)->getRoutes();
+        $assertRoutes($container('production')->service(RouteLocatorInterface::class)->getRoutes(), '/updated');
+        $recovery = $container('production', forceSource: true)->service(RouteLocatorInterface::class)->getRoutes();
         expect($recovery)->not->toBeInstanceOf(CompiledRoutes::class);
         $assertRoutes($recovery, '/recovery');
     } finally {
@@ -108,11 +108,11 @@ it('uses the shared discovery source for runtime fallback and the next build', f
     };
     try {
         $container = $create();
-        expect(array_keys($container->get(RouteLocatorInterface::class)->getRoutes()->toArray()))
+        expect(array_keys($container->service(RouteLocatorInterface::class)->getRoutes()->toArray()))
             ->toBe(['file', 'attribute'])->and($sourceRequests)->toBe(1);
-        BuildFixture::build($root, $container->get(\Componenta\Http\Router\App\Build\RouteBuilder::class));
+        BuildFixture::build($root, $container->service(\Componenta\Http\Router\App\Build\RouteBuilder::class));
         expect($sourceRequests)->toBe(1);
-        $routes = $create()->get(RouteLocatorInterface::class)->getRoutes();
+        $routes = $create()->service(RouteLocatorInterface::class)->getRoutes();
         expect($routes)->toBeInstanceOf(CompiledRoutes::class)
             ->and(array_keys($routes->toArray()))->toBe(['file', 'attribute'])
             ->and($sourceRequests)->toBe(1);

@@ -22,13 +22,13 @@ final readonly class InterceptedRouteHandlerResolverFactory
             $reflection = new ReflectionClass(Responder::class);
             $responder = $reflection->newLazyProxy(static function () use ($container, $reflection): Responder {
                 // An application registration may itself be a native lazy proxy.
-                return $reflection->initializeLazyObject($container->get(Responder::class));
+                return $reflection->initializeLazyObject($container->service(Responder::class));
             });
         }
 
         return new InterceptedRouteHandlerResolver(
-            resolver: $container->get(CallableExecutorInterface::class),
-            pipeline: $container->get(PipelineInterface::class),
+            resolver: $container->service(CallableExecutorInterface::class),
+            pipeline: $container->service(PipelineInterface::class),
             responder: $responder,
         );
     }

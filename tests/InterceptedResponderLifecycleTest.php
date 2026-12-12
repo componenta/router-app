@@ -139,12 +139,12 @@ function interceptedResponderRuntime(string $root, bool $prepared, array $servic
 
     $container = $create();
     if ($prepared) {
-        BuildFixture::build($root, $container->get(RouteBuilder::class));
+        BuildFixture::build($root, $container->service(RouteBuilder::class));
         $container = $create(BuildFixture::store($root)->load());
     }
-    expect($container->get(RouteLocatorInterface::class)->getRoutes() instanceof CompiledRoutes)->toBe($prepared);
-    $match = $container->get(MatchRouteMiddleware::class);
-    $dispatch = $container->get(DispatchRouteMiddleware::class);
+    expect($container->service(RouteLocatorInterface::class)->getRoutes() instanceof CompiledRoutes)->toBe($prepared);
+    $match = $container->service(MatchRouteMiddleware::class);
+    $dispatch = $container->service(DispatchRouteMiddleware::class);
     $next = new class ($dispatch) implements RequestHandlerInterface {
         public function __construct(private DispatchRouteMiddleware $dispatch) {}
         public function handle(ServerRequestInterface $request): ResponseInterface

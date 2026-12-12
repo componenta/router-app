@@ -34,7 +34,7 @@ it('publishes only through the App store even when a legacy cache path targets a
             ],
         );
         $container = (new ContainerFactory())->create($composition->config, $composition->dependencies);
-        $orchestrator = $container->get(ApplicationBuildOrchestrator::class);
+        $orchestrator = $container->service(ApplicationBuildOrchestrator::class);
         $orchestrator->build();
         expect(BuildFixture::read($root))->toHaveKey('routeData');
         $orchestrator->clean();

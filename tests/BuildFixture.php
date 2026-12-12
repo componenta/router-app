@@ -49,7 +49,7 @@ final class BuildFixture
                 ConfigKey::FACTORIES => [
                     BuildStore::class => static fn (): BuildStore => $store,
                     BuildCommand::class => static fn (ContainerValue $container): BuildCommand => new BuildCommand(
-                        static fn (): PreparedBuild => $container->get(ApplicationBuildOrchestrator::class)->build(),
+                        static fn (): PreparedBuild => $container->service(ApplicationBuildOrchestrator::class)->build(),
                     ),
                 ],
                 ConfigKey::SERVICES => $prepared === null ? [] : [AppConfigKey::PREPARED_BUILD => $prepared],

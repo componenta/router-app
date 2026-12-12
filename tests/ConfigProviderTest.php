@@ -196,15 +196,15 @@ it('selects exactly one intercepted route resolver and executes it in the compos
     // Use the actual container and interceptor provider instead of binding
     // a conflicting executor or a stub of the older pipeline contract.
     $container = (new \Componenta\DI\ContainerFactory())->create($composition->config, $composition->dependencies);
-    expect($container->get(CallableExecutorInterface::class))->toBeInstanceOf(CallableExecutorInterface::class)
-        ->and($container->get(PipelineInterface::class))->toBeInstanceOf(PipelineInterface::class);
+    expect($container->service(CallableExecutorInterface::class))->toBeInstanceOf(CallableExecutorInterface::class)
+        ->and($container->service(PipelineInterface::class))->toBeInstanceOf(PipelineInterface::class);
 
     $request = $this->createStub(ServerRequestInterface::class);
     $response = $this->createStub(ResponseInterface::class);
     $next = $this->createMock(RequestHandlerInterface::class);
     $next->expects($this->never())->method('handle');
 
-    $resolved = $container->get(\Componenta\Http\Middleware\MiddlewareFactory::class)->createMiddleware(
+    $resolved = $container->service(\Componenta\Http\Middleware\MiddlewareFactory::class)->createMiddleware(
         new \Componenta\Http\Router\RouteHandler(
             static function (#[\Componenta\DI\Attribute\CurrentRequest] ServerRequestInterface $actual) use ($request, $response): ResponseInterface {
                 if ($actual !== $request) {

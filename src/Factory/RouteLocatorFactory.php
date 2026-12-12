@@ -18,9 +18,9 @@ final readonly class RouteLocatorFactory
 {
     public function __invoke(ContainerValue $container): RouteLocatorInterface
     {
-        $source = static fn (): AttributeRouteLocator => $container->get(AttributeRouteLocator::class);
-        if ($container->has(AppConfigKey::PREPARED_BUILD)) {
-            $prepared = $container->get(AppConfigKey::PREPARED_BUILD, PreparedBuild::class);
+        $source = static fn (): AttributeRouteLocator => $container->service(AttributeRouteLocator::class);
+        $prepared = $container->findService(AppConfigKey::PREPARED_BUILD, PreparedBuild::class);
+        if ($prepared !== null) {
             if ($prepared->isRequired(RouteBuilder::ARTIFACT_ID)) {
                 // Explicit deployment policy is independent of APP_ENV.
                 if ($container->config->environment->bool('APP_DISCOVERY_SOURCE', false)

@@ -53,13 +53,13 @@ final class CustomGenerationSyntaxTest extends TestCase
                 );
                 return (new \Componenta\DI\ContainerFactory())->create($composition->config, $composition->dependencies);
             };
-            $before = $container('development')->get(\Componenta\Http\Router\Contract\RouteLocatorInterface::class)->getRoutes();
+            $before = $container('development')->service(\Componenta\Http\Router\Contract\RouteLocatorInterface::class)->getRoutes();
             self::assertSame('/mounted/users/42', $before->generate($before, 'users', ['id' => 42]));
 
-            $command = $container('production')->get(\Componenta\App\Console\Command\BuildCommand::class);
+            $command = $container('production')->service(\Componenta\App\Console\Command\BuildCommand::class);
             self::assertSame(0, (new \Symfony\Component\Console\Tester\CommandTester($command))->execute([]));
 
-            $after = $container('production')->get(\Componenta\Http\Router\Contract\RouteLocatorInterface::class)->getRoutes();
+            $after = $container('production')->service(\Componenta\Http\Router\Contract\RouteLocatorInterface::class)->getRoutes();
             self::assertSame('/mounted/users/42', $after->generate($after, 'users', ['id' => 42]));
         } finally {
             BuildFixture::remove($root);

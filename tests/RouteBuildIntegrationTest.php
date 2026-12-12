@@ -62,11 +62,11 @@ for ($index = 0; $index < ' . $count . '; ++$index) {
             throw new \ErrorException($message, 0, $level, $file, $line);
         });
         try {
-            $source = $this->container('development')->get(RouteLocatorInterface::class)->getRoutes();
+            $source = $this->container('development')->service(RouteLocatorInterface::class)->getRoutes();
             self::assertSame('item-' . $last, $source->match($source, $uri, 'GET')->name);
-            $command = new \Symfony\Component\Console\Tester\CommandTester($this->container('production')->get(BuildCommand::class));
+            $command = new \Symfony\Component\Console\Tester\CommandTester($this->container('production')->service(BuildCommand::class));
             self::assertSame(0, $command->execute([]));
-            $built = $this->container('production')->get(RouteLocatorInterface::class)->getRoutes();
+            $built = $this->container('production')->service(RouteLocatorInterface::class)->getRoutes();
             self::assertInstanceOf(CompiledRoutes::class, $built);
             self::assertSame('item-' . $last, $built->match($built, $uri, 'GET')->name);
             self::assertSame(['id' => 42], $built->match($built, $uri, 'GET')->parameters);
@@ -85,7 +85,7 @@ for ($index = 0; $index < ' . $count . '; ++$index) {
     #[\PHPUnit\Framework\Attributes\DataProvider('invalidRegexSections')]
     public function testInvalidCachedRegexFallsBackUnderTheApplicationErrorHandler(string $section): void
     {
-        $this->container('production')->get(ApplicationBuildOrchestrator::class)->build();
+        $this->container('production')->service(ApplicationBuildOrchestrator::class)->build();
         $cache = BuildFixture::read($this->root);
         self::assertIsArray($cache);
         self::assertArrayHasKey('dynamicIndex', $cache);
@@ -106,7 +106,7 @@ for ($index = 0; $index < ' . $count . '; ++$index) {
         });
         try {
             foreach (['development', 'production'] as $mode) {
-                $routes = $this->container($mode)->get(RouteLocatorInterface::class)->getRoutes();
+                $routes = $this->container($mode)->service(RouteLocatorInterface::class)->getRoutes();
                 self::assertNotInstanceOf(CompiledRoutes::class, $routes);
                 self::assertSame(['file', 'attribute'], array_keys($routes->toArray()));
                 self::assertSame(['id' => 42], $routes->match($routes, '/attribute/42', 'GET')->parameters);
@@ -127,9 +127,9 @@ for ($index = 0; $index < ' . $count . '; ++$index) {
 }');
         $last = $count - 1;
         $uri = '/' . str_repeat('a', $prefixLength) . '/' . $last . '/42';
-        $this->container('production')->get(ApplicationBuildOrchestrator::class)->build();
-        $source = $this->container('development')->get(RouteLocatorInterface::class)->getRoutes();
-        $built = $this->container('production')->get(RouteLocatorInterface::class)->getRoutes();
+        $this->container('production')->service(ApplicationBuildOrchestrator::class)->build();
+        $source = $this->container('development')->service(RouteLocatorInterface::class)->getRoutes();
+        $built = $this->container('production')->service(RouteLocatorInterface::class)->getRoutes();
         self::assertInstanceOf(CompiledRoutes::class, $built);
 
         // Compile the source index under the initial resource limits, just as the map was built.
@@ -169,10 +169,10 @@ for ($index = 0; $index < ' . $count . '; ++$index) {
         file_put_contents($this->root . '/routes.php', '<?php $routes->addRoute(
             \\Componenta\\Http\\Router\\RouteRecord::get("file", "/file", "FileHandler", ["Middleware"])
         );');
-        $source = $this->container('development')->get(RouteLocatorInterface::class)->getRoutes();
-        $command = new \Symfony\Component\Console\Tester\CommandTester($this->container('production')->get(BuildCommand::class));
+        $source = $this->container('development')->service(RouteLocatorInterface::class)->getRoutes();
+        $command = new \Symfony\Component\Console\Tester\CommandTester($this->container('production')->service(BuildCommand::class));
         self::assertSame(0, $command->execute([]));
-        $built = $this->container('production')->get(RouteLocatorInterface::class)->getRoutes();
+        $built = $this->container('production')->service(RouteLocatorInterface::class)->getRoutes();
         self::assertInstanceOf(CompiledRoutes::class, $built);
 
         foreach ([$source, $built] as $routes) {
@@ -198,10 +198,10 @@ for ($index = 0; $index < ' . $count . '; ++$index) {
                 self::assertStringContainsString('attribute', $error->getMessage());
             }
         };
-        $assertRoutes($this->container('production')->get(RouteLocatorInterface::class)->getRoutes());
-        $command = new \Symfony\Component\Console\Tester\CommandTester($this->container('production')->get(BuildCommand::class));
+        $assertRoutes($this->container('production')->service(RouteLocatorInterface::class)->getRoutes());
+        $command = new \Symfony\Component\Console\Tester\CommandTester($this->container('production')->service(BuildCommand::class));
         self::assertSame(0, $command->execute([]));
-        $built = $this->container('production')->get(RouteLocatorInterface::class)->getRoutes();
+        $built = $this->container('production')->service(RouteLocatorInterface::class)->getRoutes();
         self::assertInstanceOf(CompiledRoutes::class, $built);
         $assertRoutes($built);
 
@@ -218,7 +218,7 @@ for ($index = 0; $index < ' . $count . '; ++$index) {
         });
         try {
             foreach (['development', 'production'] as $mode) {
-                $locator = $this->container($mode)->get(RouteLocatorInterface::class);
+                $locator = $this->container($mode)->service(RouteLocatorInterface::class);
                 $assertRoutes($locator->getRoutes());
                 $assertRoutes($locator->getRoutes());
             }
@@ -238,12 +238,12 @@ for ($index = 0; $index < ' . $count . '; ++$index) {
 
     public function testBuildAndFallbackKeepFileAndAttributeRoutes(): void {
         $builder = $this->container('production');
-        self::assertSame(0, (new \Symfony\Component\Console\Tester\CommandTester($builder->get(BuildCommand::class)))->execute([]));
+        self::assertSame(0, (new \Symfony\Component\Console\Tester\CommandTester($builder->service(BuildCommand::class)))->execute([]));
         self::assertNotNull(BuildFixture::store($this->root)->load());
-        $built = $this->container('production')->get(RouteLocatorInterface::class)->getRoutes();
+        $built = $this->container('production')->service(RouteLocatorInterface::class)->getRoutes();
         self::assertInstanceOf(CompiledRoutes::class, $built);
         foreach (['development', 'production'] as $mode) {
-            $routes = $this->container($mode)->get(RouteLocatorInterface::class)->getRoutes();
+            $routes = $this->container($mode)->service(RouteLocatorInterface::class)->getRoutes();
             self::assertSame(['file', 'attribute'], array_keys($routes->toArray()));
             self::assertSame(['id' => 12], $routes->match($routes, '/attribute/12', 'GET')->parameters);
             self::assertSame('/attribute/12', $routes->generate($routes, 'attribute', ['id' => 12]));
@@ -251,22 +251,22 @@ for ($index = 0; $index < ' . $count . '; ++$index) {
         foreach ([null, [], ['version' => -1]] as $content) {
             if ($content === null) { BuildFixture::store($this->root)->clean(); }
             else { BuildFixture::publish($this->root, $content); }
-            $routes = $this->container('production')->get(RouteLocatorInterface::class)->getRoutes();
+            $routes = $this->container('production')->service(RouteLocatorInterface::class)->getRoutes();
             self::assertNotInstanceOf(CompiledRoutes::class, $routes);
             self::assertSame(['file', 'attribute'], array_keys($routes->toArray()));
         }
     }
     public function testBuildReportsSkippedPreparationWithoutReusingThePreviousRouteArtifact(): void {
-        $previous = $this->container('production')->get(ApplicationBuildOrchestrator::class)->build();
+        $previous = $this->container('production')->service(ApplicationBuildOrchestrator::class)->build();
         file_put_contents($this->root . '/routes.php',
             '<?php $routes->addRoute(\\Componenta\\Http\\Router\\RouteRecord::get("stateful", "/stateful", static function () { static $count = 0; return ++$count; }));');
-        $current = $this->container('production')->get(ApplicationBuildOrchestrator::class)->build();
+        $current = $this->container('production')->service(ApplicationBuildOrchestrator::class)->build();
         self::assertNotSame($previous->generation, $current->generation);
         self::assertNull($current->read(\Componenta\Http\Router\App\Build\RouteBuilder::ARTIFACT_ID, \Componenta\Http\Router\Cache\RouteCacheGenerator::CACHE_VERSION));
         self::assertStringContainsString('unsupported', $current->skipped()[\Componenta\Http\Router\App\Build\RouteBuilder::ARTIFACT_ID]);
         self::assertNotNull($previous->read(\Componenta\Http\Router\App\Build\RouteBuilder::ARTIFACT_ID, \Componenta\Http\Router\Cache\RouteCacheGenerator::CACHE_VERSION));
         foreach (['development', 'production'] as $mode) {
-            $locator = $this->container($mode)->get(RouteLocatorInterface::class);
+            $locator = $this->container($mode)->service(RouteLocatorInterface::class);
             $routes = $locator->getRoutes();
             self::assertSame(['stateful', 'attribute'], array_keys($routes->toArray()));
             self::assertSame(1, ($routes->getRoute('stateful')->handler->value)());
@@ -283,11 +283,11 @@ for ($index = 0; $index < ' . $count . '; ++$index) {
 <?php
 $routes->addRoute(\Componenta\Http\Router\RouteRecord::get('marked', '/items/{MARK}', 'ItemsHandler'));
 PHP);
-        $command = new \Symfony\Component\Console\Tester\CommandTester($this->container('production')->get(BuildCommand::class));
+        $command = new \Symfony\Component\Console\Tester\CommandTester($this->container('production')->service(BuildCommand::class));
         self::assertSame(0, $command->execute([]));
-        $built = $this->container('production')->get(RouteLocatorInterface::class)->getRoutes();
+        $built = $this->container('production')->service(RouteLocatorInterface::class)->getRoutes();
         self::assertInstanceOf(CompiledRoutes::class, $built);
-        $source = $this->container('development')->get(RouteLocatorInterface::class)->getRoutes();
+        $source = $this->container('development')->service(RouteLocatorInterface::class)->getRoutes();
         foreach ([$source, $built] as $routes) {
             self::assertSame(['MARK' => 17], $routes->match($routes, '/items/17', 'GET')->parameters);
             self::assertSame('/items/23', $routes->generate($routes, 'marked', ['MARK' => 23]));
@@ -300,7 +300,7 @@ PHP);
         $cache['routeMap'] = ['GET' => ['r0' => 'marked', 'r1' => 'attribute']];
         unset($cache['dynamicIndex']);
         BuildFixture::publish($this->root, $cache);
-        $routes = $this->container('production')->get(RouteLocatorInterface::class)->getRoutes();
+        $routes = $this->container('production')->service(RouteLocatorInterface::class)->getRoutes();
         self::assertSame(['MARK' => 17], $routes->match($routes, '/items/17', 'GET')->parameters);
         self::assertSame(['id' => 42], $routes->match($routes, '/attribute/42', 'GET')->parameters);
     }
@@ -312,10 +312,10 @@ $routes->addRoute(\Componenta\Http\Router\RouteRecord::get(
     'pair', '/pair/[value]', 'PairHandler', tokens: ['value' => '(a)(b)\2'],
 ));
 PHP);
-        $this->container('production')->get(ApplicationBuildOrchestrator::class)->build();
+        $this->container('production')->service(ApplicationBuildOrchestrator::class)->build();
 
         foreach (['development', 'production'] as $mode) {
-            $routes = $this->container($mode)->get(RouteLocatorInterface::class)->getRoutes();
+            $routes = $this->container($mode)->service(RouteLocatorInterface::class)->getRoutes();
             self::assertSame(['value' => 'aba'], $routes->match($routes, '/pair/aba', 'GET')->parameters);
         }
     }
@@ -323,9 +323,9 @@ PHP);
     public function testAnExplicitContextUsesTheOriginalRouteSource(): void {
         file_put_contents($this->root . '/routes.php',
             '<?php $routes->addRoute(\\Componenta\\Http\\Router\\RouteRecord::get("context", $prefix ?? "/default", "ContextHandler"));');
-        $this->container('production')->get(ApplicationBuildOrchestrator::class)->build();
+        $this->container('production')->service(ApplicationBuildOrchestrator::class)->build();
         foreach (['development', 'production'] as $mode) {
-            $locator = $this->container($mode)->get(RouteLocatorInterface::class);
+            $locator = $this->container($mode)->service(RouteLocatorInterface::class);
             foreach ([[], ['prefix' => '/custom'], ['prefix' => '/other'], []] as $context) {
                 $routes = $locator->getRoutes($context);
                 self::assertSame($context['prefix'] ?? '/default', $routes->getRoute('context')->path, $mode);
@@ -342,13 +342,13 @@ $routes->addRoute(\Componenta\Http\Router\RouteRecord::get('pair', '/pair/[id]/[
 $routes->addRoute(\Componenta\Http\Router\RouteRecord::get('other', '/other/[id]', 'Handler'));
 PHP);
         try {
-            $this->container('production')->get(ApplicationBuildOrchestrator::class)->build();
+            $this->container('production')->service(ApplicationBuildOrchestrator::class)->build();
             self::fail('Build accepted a duplicate route parameter.');
         } catch (\InvalidArgumentException $error) {
             self::assertStringContainsString('Duplicate route parameter: id', $error->getMessage());
         }
         foreach (['development', 'production'] as $mode) {
-            $routes = $this->container($mode)->get(RouteLocatorInterface::class)->getRoutes();
+            $routes = $this->container($mode)->service(RouteLocatorInterface::class)->getRoutes();
             try {
                 $routes->match($routes, '/pair/1/2', 'GET');
                 self::fail($mode . ' accepted a duplicate route parameter.');
@@ -370,9 +370,9 @@ for ($i = 0; $i < 1000; ++$i) {
 }
 $routes->addRoute(\Componenta\Http\Router\RouteRecord::get('literal', '/items/{id}/special', 'Literal'));
 PHP);
-        $this->container('production')->get(ApplicationBuildOrchestrator::class)->build();
-        $source = $this->container('development')->get(RouteLocatorInterface::class)->getRoutes();
-        $prepared = $this->container('production')->get(RouteLocatorInterface::class)->getRoutes();
+        $this->container('production')->service(ApplicationBuildOrchestrator::class)->build();
+        $source = $this->container('development')->service(RouteLocatorInterface::class)->getRoutes();
+        $prepared = $this->container('production')->service(RouteLocatorInterface::class)->getRoutes();
         self::assertInstanceOf(CompiledRoutes::class, $prepared);
 
         $observe = static function ($routes, string $uri, string $method): array {
@@ -414,7 +414,7 @@ PHP);
                 ],
             ]; });
         $container = (new ContainerFactory())->create($composition->config, $composition->dependencies);
-        $command = $container->get(BuildCommand::class);
+        $command = $container->service(BuildCommand::class);
         $app = new \Symfony\Component\Console\Application();
         $app->setAutoExit(false);
         $app->addCommand($command);

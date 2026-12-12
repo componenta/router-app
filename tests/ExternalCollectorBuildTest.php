@@ -52,7 +52,7 @@ it('preserves external collector constraints through app build', function (strin
             );
             return (new ContainerFactory())->create($composition->config, $composition->dependencies);
         };
-        $source = $container('development')->get(RouteLocatorInterface::class)->getRoutes();
+        $source = $container('development')->service(RouteLocatorInterface::class)->getRoutes();
         $external = new class($source) implements RouteCollectorInterface {
             public function __construct(private Routes $routes) {}
             public function has(string $name): bool { return $this->routes->has($name); }
@@ -66,10 +66,10 @@ it('preserves external collector constraints through app build', function (strin
             : $routes->match($collector, '/items/ABC', 'GET')->parameters;
         $expected = $operation === 'generate' ? '/items/ABC' : ['id' => 'ABC'];
         expect($observe($source, $external))->toBe($expected)
-            ->and($observe($container('production')->get(RouteLocatorInterface::class)->getRoutes(), $external))->toBe($expected)
-            ->and((new CommandTester($container('production')->get(BuildCommand::class)))->execute([]))->toBe(0);
+            ->and($observe($container('production')->service(RouteLocatorInterface::class)->getRoutes(), $external))->toBe($expected)
+            ->and((new CommandTester($container('production')->service(BuildCommand::class)))->execute([]))->toBe(0);
 
-        $built = $container('production')->get(RouteLocatorInterface::class)->getRoutes();
+        $built = $container('production')->service(RouteLocatorInterface::class)->getRoutes();
         expect($built)->toBeInstanceOf(CompiledRoutes::class)
             ->and($observe($built, $built))->toBe($expected)
             ->and($observe($built, $external))->toBe($expected);

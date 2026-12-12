@@ -58,12 +58,12 @@ final class CachedGenerationParityTest extends TestCase
             };
 
             foreach (['development', 'production'] as $mode) {
-                $routes = $container($mode)->get(RouteLocatorInterface::class)->getRoutes();
+                $routes = $container($mode)->service(RouteLocatorInterface::class)->getRoutes();
                 self::assertSame($expected, $routes->generate($routes, 'image', ['id' => 42]));
                 self::assertSame(['id' => 42], $routes->match($routes, $expected, 'GET')->parameters);
             }
-            self::assertSame(0, (new CommandTester($container('production')->get(BuildCommand::class)))->execute([]));
-            $optimized = $container('production')->get(RouteLocatorInterface::class)->getRoutes();
+            self::assertSame(0, (new CommandTester($container('production')->service(BuildCommand::class)))->execute([]));
+            $optimized = $container('production')->service(RouteLocatorInterface::class)->getRoutes();
             self::assertInstanceOf(\Componenta\Http\Router\CompiledRoutes::class, $optimized);
             self::assertSame(['id' => 42], $optimized->match($optimized, $expected, 'GET')->parameters);
             self::assertSame($expected, $optimized->generate($optimized, 'image', ['id' => 42]));

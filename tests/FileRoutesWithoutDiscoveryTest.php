@@ -59,7 +59,7 @@ it('resolves configured file routes when application discovery is disabled', fun
     expect($container->has(AppConfigKey::DISCOVERY_SOURCE))->toBeFalse()
         ->and($container->has(ClassIteratorInterface::class))->toBeFalse();
 
-    $routes = $container->get(RouteLocatorInterface::class)->getRoutes();
+    $routes = $container->service(RouteLocatorInterface::class)->getRoutes();
 
     expect($routes)->not->toBeInstanceOf(CompiledRoutes::class)
         ->and($routes->match($routes, '/file/42', 'GET')->parameters)->toBe(['id' => 42])
@@ -77,7 +77,7 @@ it('prepares file routes without discovery and retains source access for explici
     $container = fileRoutesWithoutDiscoveryContainer($this->fileRoutesRoot, requiredArtifacts: [RouteBuilder::ARTIFACT_ID]);
     expect($container->has(AppConfigKey::PREPARED_BUILD))->toBeTrue()
         ->and($container->has(AppConfigKey::DISCOVERY_SOURCE))->toBeFalse();
-    $locator = $container->get(RouteLocatorInterface::class);
+    $locator = $container->service(RouteLocatorInterface::class);
     $prepared = $locator->getRoutes();
 
     expect($prepared)->toBeInstanceOf(CompiledRoutes::class)
@@ -100,14 +100,14 @@ it('honors required routing independently of environment and rejects explicitly 
     );
     $required = [RouteBuilder::ARTIFACT_ID];
     $container = fileRoutesWithoutDiscoveryContainer($this->fileRoutesRoot, $environment, $required);
-    $routes = $container->get(RouteLocatorInterface::class)->getRoutes();
+    $routes = $container->service(RouteLocatorInterface::class)->getRoutes();
     expect($routes)->toBeInstanceOf(CompiledRoutes::class)
         ->and($routes->match($routes, '/file/42', 'GET')->parameters)->toBe(['id' => 42]);
 
     $disabled = fileRoutesWithoutDiscoveryContainer($this->fileRoutesRoot, $environment, $required, compiled: false);
     // DI may wrap the factory error; inspect the original cause rather than its transport.
     try {
-        $disabled->get(RouteLocatorInterface::class)->getRoutes();
+        $disabled->service(RouteLocatorInterface::class)->getRoutes();
         throw new LogicException('Required routing must not silently switch to source.');
     } catch (RuntimeException $error) {
         while ($error->getPrevious() !== null) { $error = $error->getPrevious(); }
