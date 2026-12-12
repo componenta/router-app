@@ -27,7 +27,7 @@ jobs:
       - run: composer validate --strict
       - name: Select a supported Responder line for this job
         run: composer require 'componenta/http-responder:${{ matrix.responder }}' --no-update --no-interaction
-      - uses: componenta/skeleton/.github/actions/source-packages@2a2a36d876f9ab1857c748f225901165f48e9fde
+      - uses: componenta/skeleton/.github/actions/source-packages@03e680498406fa485391ab22c3cdf90f92def9ce
         with:
           packages: config
       - if: matrix.dependencies == 'lowest'
