@@ -22,6 +22,7 @@ use Componenta\Http\Router\App\Factory\AttributeRouteLocatorFactory;
 use Componenta\Http\Router\App\Factory\InterceptedRouteHandlerResolverFactory;
 use Componenta\Http\Router\App\Factory\RouteLocatorFactory;
 use Componenta\Http\Router\App\Locator\AttributeRouteLocator;
+use Componenta\Http\Router\App\Resolver\InterceptedRouteHandlerMiddleware;
 use Componenta\Http\Router\App\Resolver\InterceptedRouteHandlerResolver;
 use Componenta\Http\Router\ConfigKey as RouterConfigKey;
 use Componenta\Http\Router\Contract\RouteLocatorInterface;
@@ -197,7 +198,8 @@ it('selects exactly one intercepted route resolver and executes it in the compos
     // a conflicting executor or a stub of the older pipeline contract.
     $container = (new \Componenta\DI\ContainerFactory())->create($composition->config, $composition->dependencies);
     expect($container->service(CallableExecutorInterface::class))->toBeInstanceOf(CallableExecutorInterface::class)
-        ->and($container->service(PipelineInterface::class))->toBeInstanceOf(PipelineInterface::class);
+        ->and($container->service(PipelineInterface::class))->toBeInstanceOf(PipelineInterface::class)
+        ->and($container->service(InterceptedRouteHandlerResolver::class)->resolve(new stdClass()))->toBeNull();
 
     $request = $this->createStub(ServerRequestInterface::class);
     $response = $this->createStub(ResponseInterface::class);
@@ -214,7 +216,7 @@ it('selects exactly one intercepted route resolver and executes it in the compos
             },
         ),
     );
-    expect($resolved)->toBeInstanceOf(\Componenta\Http\Router\App\Resolver\InterceptedRouteHandlerMiddleware::class)
+    expect($resolved)->toBeInstanceOf(InterceptedRouteHandlerMiddleware::class)
         ->and($resolved->process($request, $next))->toBe($response)
         ->and($interceptor->calls)->toBe(1);
 });
@@ -238,7 +240,7 @@ it('keeps the selected callable across intercepted requests despite changes to c
             return ($context->getCallable())();
         },
     );
-    $middleware = new \Componenta\Http\Router\App\Resolver\InterceptedRouteHandlerMiddleware([&$controller, &$method], $pipeline);
+    $middleware = new InterceptedRouteHandlerMiddleware([&$controller, &$method], $pipeline);
     $request = $this->createStub(ServerRequestInterface::class);
     $next = $this->createMock(RequestHandlerInterface::class);
     $next->expects($this->never())->method('handle');
@@ -253,4 +255,52 @@ it('keeps the selected callable across intercepted requests despite changes to c
     expect($middleware->process($request, $next))->toBe($expected);
     $method = 'missing';
     expect($middleware->process($request, $next))->toBe($expected);
+});
+
+it('keeps the selected HTTP handler when its autoloader changes class and method references', function (bool $reversed): void {
+    $target = new class {
+        public static function selected(): ResponseInterface { return new \Nyholm\Psr7\Response(201); }
+        public static function changed(): ResponseInterface { return new \Nyholm\Psr7\Response(410); }
+    };
+    $replacement = new class {
+        public static function selected(): ResponseInterface { return new \Nyholm\Psr7\Response(202); }
+        public static function changed(): ResponseInterface { return new \Nyholm\Psr7\Response(403); }
+    };
+    $alias = 'PendingInterceptedHandler_' . bin2hex(random_bytes(6));
+    $owner = $alias;
+    $method = 'selected';
+    $route = $reversed ? [1 => &$method, 0 => &$owner] : [&$owner, &$method];
+    $loader = static function (string $name) use ($alias, $target, $replacement, &$owner, &$method): void {
+        if ($name === $alias) {
+            class_alias($target::class, $alias);
+            $owner = $replacement::class;
+            $method = 'changed';
+        }
+    };
+    $pipeline = $this->createMock(PipelineInterface::class);
+    $pipeline->expects($this->once())->method('handle')->willReturnCallback(
+        static fn (CallableContextInterface $context): ResponseInterface => ($context->getCallable())(),
+    );
+    spl_autoload_register($loader);
+    try {
+        $middleware = new InterceptedRouteHandlerMiddleware($route, $pipeline);
+    } finally {
+        spl_autoload_unregister($loader);
+    }
+
+    $response = $middleware->process(new \Nyholm\Psr7\ServerRequest('GET', '/'), $this->createStub(RequestHandlerInterface::class));
+    expect($owner)->toBe($replacement::class)
+        ->and($method)->toBe('changed')
+        ->and($response->getStatusCode())->toBe(201);
+})->with([false, true]);
+
+it('rejects inaccessible HTTP handlers before entering the interceptor pipeline', function (): void {
+    $target = new class {
+        private function hidden(): void {}
+    };
+    $pipeline = $this->createMock(PipelineInterface::class);
+    $pipeline->expects($this->never())->method('handle');
+
+    expect(fn () => new InterceptedRouteHandlerMiddleware([$target, 'hidden'], $pipeline))
+        ->toThrow(TypeError::class);
 });

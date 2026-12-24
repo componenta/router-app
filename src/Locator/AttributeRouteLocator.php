@@ -17,8 +17,12 @@ use Componenta\Http\Router\Exception\RouteAlreadyExistsException;
 use Componenta\Http\Router\Locator\RouteLocator;
 use Componenta\Http\Router\RouteRecord;
 use Componenta\Http\Router\Routes;
-use Componenta\Reflection\Reflection;
 use Componenta\Tokenizer\ClassInfo;
+use ReflectionAttribute;
+use ReflectionClass;
+use ReflectionClassConstant;
+use ReflectionMethod;
+use ReflectionProperty;
 
 /**
  * Attribute-based route locator
@@ -57,7 +61,11 @@ final class AttributeRouteLocator implements RouteLocatorInterface, ClassListene
         return $context === [] ? ($this->routes ??= $this->loadRoutes()) : $this->loadRoutes($context);
     }
 
-    /** Load current file routes and the shared discovery snapshot without replacing the runtime collection. */
+    /**
+     * Load current file routes and the shared discovery snapshot without replacing the runtime collection.
+     *
+     * @param array<string, mixed> $context
+     */
     public function loadRoutes(array $context = []): Routes
     {
         if (!$this->isFinalized && $this->source !== null) {
@@ -76,7 +84,7 @@ final class AttributeRouteLocator implements RouteLocatorInterface, ClassListene
             return $routes;
         }
 
-        return $this->isFinalized ? $this->createRoutes($context) : $this->locator->getRoutes($context);
+        return $this->isFinalized ? $this->createRoutes($context) : $this->sourceRoutes($context);
     }
 
     public function handle(ClassInfo $info): void
@@ -85,24 +93,57 @@ final class AttributeRouteLocator implements RouteLocatorInterface, ClassListene
             throw ListenerAlreadyFinalizedException::forListener($this);
         }
 
-        foreach (Reflection::getDeepMetadata($info->reflector, Route::class) as $target => $attributes) {
-            foreach ($attributes as $attribute) {
-                $this->attributes[] = [self::normalizeTarget($target), $attribute];
+        // Named metadata queries match the exact attribute only. Ask PHP for
+        // Route subclasses too, without constructing unrelated attributes.
+        $class = $info->reflector;
+        $name = $class->getName();
+        $found = [];
+        foreach (self::routeTargets($class) as $reflector) {
+            foreach ($reflector->getAttributes(Route::class, ReflectionAttribute::IS_INSTANCEOF) as $attribute) {
+                $target = match (true) {
+                    $reflector instanceof ReflectionClass => $name,
+                    $reflector instanceof ReflectionMethod => $name . '::' . $reflector->getName(),
+                    default => throw new \LogicException(sprintf(
+                        'Route attributes require a class or method target. Found %s::%s.',
+                        $name,
+                        $reflector->getName(),
+                    )),
+                };
+                $found[] = [$target, $attribute->newInstance()];
             }
+        }
+
+        // A failing constructor must not leave a partially registered class.
+        foreach ($found as $entry) {
+            $this->attributes[] = $entry;
         }
     }
 
-    private static function normalizeTarget(string $target): string
+    /**
+     * Keep invalid placements visible instead of silently dropping a route.
+     *
+     * @param ReflectionClass<covariant object> $class
+     * @return \Generator<array-key, ReflectionClass<covariant object>|ReflectionMethod|ReflectionProperty|ReflectionClassConstant>
+     */
+    private static function routeTargets(ReflectionClass $class): \Generator
     {
-        return str_ends_with($target, '()') ? substr($target, 0, -2) : $target;
+        yield $class;
+        yield from $class->getMethods();
+        foreach ($class->getProperties() as $property) {
+            yield $property;
+            yield from $property->getHooks();
+        }
+        yield from $class->getReflectionConstants();
     }
 
+    /** @param array<string, mixed> $context */
     public function finalize(array $context = []): void
     {
         $routes = $this->finalizeRoutes($context);
         $this->routes = $context === [] ? $routes : null;
     }
 
+    /** @param array<string, mixed> $context */
     private function finalizeRoutes(array $context): Routes
     {
         if ($this->isFinalized) {
@@ -116,9 +157,21 @@ final class AttributeRouteLocator implements RouteLocatorInterface, ClassListene
         return $routes;
     }
 
-    private function createRoutes(array $context): Routes
+    /** @param array<string, mixed> $context */
+    private function sourceRoutes(array $context): Routes
     {
         $routes = $this->locator->getRoutes($context);
+        if (!$routes instanceof Routes) {
+            throw new \LogicException('AttributeRouteLocator requires a route source file. Configure RouteLocator with useCache: false.');
+        }
+
+        return $routes;
+    }
+
+    /** @param array<string, mixed> $context */
+    private function createRoutes(array $context): Routes
+    {
+        $routes = $this->sourceRoutes($context);
 
         $seen = [];
 

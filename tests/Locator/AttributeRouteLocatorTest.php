@@ -5,8 +5,10 @@ declare(strict_types=1);
 use Componenta\Http\Router\App\Locator\AttributeRouteLocator;
 use Componenta\ClassFinder\Exception\ListenerAlreadyFinalizedException;
 use Componenta\Http\Router\Attribute\Route;
+use Componenta\Http\Router\Cache\RouteCacheGenerator;
 use Componenta\Http\Router\Exception\RouteAlreadyExistsException;
 use Componenta\Http\Router\Locator\RouteLocator;
+use Componenta\Http\Router\Routes;
 use Componenta\Tokenizer\ClassInfo;
 
 #[Route('low_priority', '/{value}', 'GET', tokens: ['value' => '[a-z]+'], priority: 0)]
@@ -63,6 +65,28 @@ describe('AttributeRouteLocator', function () {
 
             expect($routes->count())->toBe(1)
                 ->and($routes->match($routes, '/abc', 'GET')->name)->toBe('low_priority');
+        } finally {
+            @unlink($routesFile);
+        }
+    });
+
+    it('rejects a compiled map as an attribute source and can retry with the source file', function () {
+        $routesFile = routerAppRoutesFile();
+        $source = new RouteLocator($routesFile, useCache: true);
+        $locator = new AttributeRouteLocator($source);
+
+        try {
+            (new RouteCacheGenerator())->generate(new Routes(), $routesFile);
+            expect(fn () => $locator->getRoutes())->toThrow(LogicException::class, 'source');
+
+            $locator->handle(new ClassInfo(AttributeRouteLocatorLowPriorityController::class));
+            expect(fn () => $locator->finalize())->toThrow(LogicException::class, 'source')
+                ->and($locator->finalized)->toBeFalse();
+
+            $source->useCache = false;
+            file_put_contents($routesFile, "<?php\n");
+            $locator->finalize();
+            expect($locator->getRoutes()->has('low_priority'))->toBeTrue();
         } finally {
             @unlink($routesFile);
         }

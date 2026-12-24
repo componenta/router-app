@@ -83,11 +83,15 @@ $app->pipe(Componenta\Http\Router\Middleware\DispatchRouteMiddleware::class, pri
 
 `AttributeRouteLocator` реализует `RouteLocatorInterface`, `ClassListenerInterface` и `FinalizableListenerInterface`. В режиме разработки `RouteLocatorFactory` возвращает именно его.
 
+При ручной настройке передайте `RouteLocator` с `useCache: false`. Если загрузчик получит готовую карту, он выбросит `LogicException` при чтении, поскольку в неё нельзя добавлять маршруты из атрибутов. Карту сборки читает `PreparedRouteLocator`.
+
+Команда `router:list` показывает пары из класса или объекта и имени метода в виде `Class::method`. Остальные массивы она обозначает как `array` без преобразования элементов в строки.
+
 Порядок работы:
 
 1. `AttributeRouteLocatorFactory` берёт `ConfigKey::ROUTES_FILE`, разрешает путь через `PathResolverInterface` и создаёт исходный `RouteLocator` с настроенным компилятором и `useCache: false`.
 2. При первом запросе маршрутов `AttributeRouteLocator` обходит общий исходный итератор и передаёт найденные классы в свой `handle()`.
-3. Локатор читает `#[Route]` через `Reflection::getDeepMetadata()` и сортирует найденные атрибуты по `priority` от большего к меньшему.
+3. Локатор находит `#[Route]` и его наследников на классах и методах с помощью `ReflectionAttribute::IS_INSTANCEOF`. Он сортирует атрибуты по убыванию `priority`. Посторонние атрибуты при этом не создаются. При наличии наследника `Route` сборка пропускает `router.routes` для этого поколения, чтобы приложение использовало полную исходную коллекцию.
 4. Загружаются явные маршруты из файла; затем атрибутные маршруты добавляются в коллекцию как `RouteRecord`.
 5. Обычный `getRoutes()` сохраняет полученную коллекцию для текущего запуска. Вызов с явным контекстом заново загружает файл с этими значениями и использует тот же снимок найденных атрибутов.
 
@@ -215,6 +219,8 @@ return [
 `RouterConfigKey::HANDLER_RESOLVER`. Провайдер `router-app`, подключённый после
 базового, заменяет его алиас на `InterceptedRouteHandlerResolver`. Отдельный
 конкурирующий резолвер в `MiddlewareConfigKey::RESOLVERS` не добавляется.
+
+Для обработчика в виде массива middleware сохраняет объект или имя класса и имя метода до автозагрузки класса. Изменение исходных ссылок не меняет выбранный метод. Если PHP не может вызвать обработчик, конструктор выбрасывает `TypeError`.
 
 Фабрика `InterceptedRouteHandlerResolverFactory` берет:
 

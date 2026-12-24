@@ -52,13 +52,11 @@ final class RouterListCommand extends Command
         }
 
         if (is_array($handler) && count($handler) === 2) {
-            [$class, $method] = $handler;
-
-            return sprintf(
-                '%s::%s',
-                is_object($class) ? $class::class : (string) $class,
-                (string) $method,
-            );
+            $class = $handler[0] ?? null;
+            $method = $handler[1] ?? null;
+            if (is_string($method) && (is_string($class) || is_object($class))) {
+                return (is_object($class) ? $class::class : $class) . '::' . $method;
+            }
         }
 
         if (is_object($handler)) {

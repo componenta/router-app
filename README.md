@@ -5,6 +5,8 @@ and the `router:list` command. Requires App 6, Config 4.1, DI 6, Router 4 and PH
 
 DI factories take `Componenta\Config\ContainerValue`. The intercepted handler checks the executor and pipeline types at construction and loads the responder only when a result needs normalization.
 
+The intercepted middleware captures the receiver and method of an array callable before class autoloading can change caller references. The constructor raises `TypeError` if PHP cannot call the handler.
+
 Register both `Componenta\Http\Router\ConfigProvider` and
 `Componenta\Http\Router\App\ConfigProvider` through the usual provider list.
 
@@ -13,6 +15,18 @@ Register both `Componenta\Http\Router\ConfigProvider` and
 `AttributeRouteLocator` combines the configured PHP route file with the existing
 attribute extraction logic. It receives the shared `app.discovery.source`
 iterator through DI and reads it when routes are requested.
+
+Class and method attributes derived from `Route` participate in the same priority
+ordering as `Route` itself. A build that finds a derived attribute skips
+`router.routes` for that generation so the runtime uses the full source collection.
+Discovery does not instantiate unrelated attributes.
+
+When constructing the locator manually, pass a `RouteLocator` in source mode
+(`useCache: false`). A compiled map cannot accept attribute routes and raises
+a `LogicException` during loading. Use `PreparedRouteLocator` to read a build.
+
+`router:list` displays class and object method pairs as `Class::method`.
+Other arrays are shown as `array` without converting their contents to strings.
 
 When application discovery is disabled, the locator loads the configured route
 file without a class iterator. File-only routing supports the same build,
