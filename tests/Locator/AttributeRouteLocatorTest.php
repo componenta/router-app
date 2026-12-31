@@ -92,6 +92,29 @@ describe('AttributeRouteLocator', function () {
         }
     });
 
+    it('only caches the default route collection after finalization', function (array $context): void {
+        $routesFile = routerAppRoutesFile();
+        try {
+            file_put_contents($routesFile, <<<'PHP'
+                <?php
+                $routes->addRoute(\Componenta\Http\Router\RouteRecord::get('index', $prefix ?? '/original', 'Home'));
+                PHP);
+            $locator = new AttributeRouteLocator(new RouteLocator($routesFile));
+            $locator->finalize($context);
+            file_put_contents($routesFile, <<<'PHP'
+                <?php
+                $routes->addRoute(\Componenta\Http\Router\RouteRecord::get('index', $prefix ?? '/updated', 'Home'));
+                PHP);
+
+            $routes = $locator->getRoutes();
+            expect($routes->getRoute('index')->path)->toBe($context === [] ? '/original' : '/updated')
+                ->and($locator->getRoutes(['prefix' => '/custom'])->getRoute('index')->path)->toBe('/custom')
+                ->and($locator->getRoutes())->toBe($routes);
+        } finally {
+            unlink($routesFile);
+        }
+    })->with(['default' => [[]], 'explicit context' => [['prefix' => '/preview']]]);
+
     it('rejects repeated finalization', function () {
         $routesFile = routerAppRoutesFile();
         $locator = new AttributeRouteLocator(new RouteLocator($routesFile));

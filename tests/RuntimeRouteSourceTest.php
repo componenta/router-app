@@ -71,6 +71,8 @@ PHP);
         }
         file_put_contents($root . '/prefix.txt', '/recovery');
         $assertRoutes($container('production')->service(RouteLocatorInterface::class)->getRoutes(), '/updated');
+        $assertRoutes($container('development')->service(RouteLocatorInterface::class)->getRoutes(), '/recovery');
+        $assertRoutes($container('production', false)->service(RouteLocatorInterface::class)->getRoutes(), '/recovery');
         $recovery = $container('production', forceSource: true)->service(RouteLocatorInterface::class)->getRoutes();
         expect($recovery)->not->toBeInstanceOf(CompiledRoutes::class);
         $assertRoutes($recovery, '/recovery');

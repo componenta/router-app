@@ -112,6 +112,6 @@ it('honors required routing independently of environment and rejects explicitly 
     } catch (RuntimeException $error) {
         while ($error->getPrevious() !== null) { $error = $error->getPrevious(); }
         expect($error)->toBeInstanceOf(RuntimeException::class)
-            ->and($error->getMessage())->toContain('Source routing conflicts with required build artifact');
+            ->and($error->getMessage())->toContain('Source routing conflicts with required build artifact "' . RouteBuilder::ARTIFACT_ID . '"');
     }
 })->with(['development', 'production']);

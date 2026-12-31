@@ -263,7 +263,10 @@ for ($index = 0; $index < ' . $count . '; ++$index) {
         $current = $this->container('production')->service(ApplicationBuildOrchestrator::class)->build();
         self::assertNotSame($previous->generation, $current->generation);
         self::assertNull($current->read(\Componenta\Http\Router\App\Build\RouteBuilder::ARTIFACT_ID, \Componenta\Http\Router\Cache\RouteCacheGenerator::CACHE_VERSION));
-        self::assertStringContainsString('unsupported', $current->skipped()[\Componenta\Http\Router\App\Build\RouteBuilder::ARTIFACT_ID]);
+        self::assertMatchesRegularExpression(
+            '/^Route preparation is unsupported: \S/',
+            $current->skipped()[\Componenta\Http\Router\App\Build\RouteBuilder::ARTIFACT_ID],
+        );
         self::assertNotNull($previous->read(\Componenta\Http\Router\App\Build\RouteBuilder::ARTIFACT_ID, \Componenta\Http\Router\Cache\RouteCacheGenerator::CACHE_VERSION));
         foreach (['development', 'production'] as $mode) {
             $locator = $this->container($mode)->service(RouteLocatorInterface::class);
