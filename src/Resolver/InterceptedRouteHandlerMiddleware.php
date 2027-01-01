@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Componenta\Http\Router\App\Resolver;
 
 use Componenta\Http\Responder;
+use Componenta\Http\Router\Resolver\CallableResolver;
 use Componenta\Http\Router\Resolver\ResolvesHandlerResult;
 use Componenta\Interceptor\CallableContext;
 use Componenta\Interceptor\PipelineInterface;
@@ -41,13 +42,14 @@ final readonly class InterceptedRouteHandlerMiddleware implements MiddlewareInte
 
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
-        $context = new CallableContext($this->handler, [
-            ServerRequestInterface::class => $request,
-            RequestHandlerInterface::class => $handler,
-        ], [
-            ServerRequestInterface::class => $request,
-            CallableContext::SCOPE_ATTRIBUTE => Scope::HTTP,
-        ]);
+        $context = new CallableContext(
+            $this->handler,
+            CallableResolver::arguments($this->handler, $request, $handler),
+            [
+                ServerRequestInterface::class => $request,
+                CallableContext::SCOPE_ATTRIBUTE => Scope::HTTP,
+            ],
+        );
 
         $result = $this->pipeline->handle($context);
 

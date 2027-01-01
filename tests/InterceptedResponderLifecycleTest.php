@@ -27,6 +27,7 @@ use Componenta\Interceptor\AttributeInterceptor;
 use Componenta\Interceptor\CallableContextInterface;
 use Componenta\Interceptor\ConfigKey as InterceptorConfigKey;
 use Componenta\Interceptor\ContextHandlerInterface;
+use Componenta\Interceptor\Scope;
 use Componenta\Stdlib\PathResolver;
 use Componenta\Stdlib\PathResolverInterface;
 use Nyholm\Psr7\Factory\Psr17Factory;
@@ -58,6 +59,35 @@ final class RouterAppPsrResultAction
             },
             default => $response,
         };
+    }
+}
+
+final class RouterAppPsrHandler implements RequestHandlerInterface
+{
+    #[After(static function (ResponseInterface $response, CallableContextInterface $context): ResponseInterface {
+        expect($context->getAttribute(CallableContextInterface::SCOPE_ATTRIBUTE))->toBe(Scope::HTTP)
+            ->and($context->getParameter(0))->toBe($context->getAttribute(ServerRequestInterface::class));
+
+        return $response->withHeader('X-Intercepted', 'handle');
+    })]
+    public function handle(ServerRequestInterface $incoming): ResponseInterface
+    {
+        return new Response(201, ['X-Sequence' => (string) $incoming->getAttribute('sequence')]);
+    }
+}
+
+final class RouterAppPsrMiddleware implements MiddlewareInterface
+{
+    #[After(static function (ResponseInterface $response, CallableContextInterface $context): ResponseInterface {
+        expect($context->getAttribute(CallableContextInterface::SCOPE_ATTRIBUTE))->toBe(Scope::HTTP)
+            ->and($context->getParameter(0))->toBe($context->getAttribute(ServerRequestInterface::class))
+            ->and($context->getParameter(1))->toBeInstanceOf(RequestHandlerInterface::class);
+
+        return $response->withHeader('X-Intercepted', 'process');
+    })]
+    public function process(ServerRequestInterface $incoming, RequestHandlerInterface $delegate): ResponseInterface
+    {
+        return new Response(202, ['X-Sequence' => (string) $incoming->getAttribute('sequence')]);
     }
 }
 
@@ -97,6 +127,8 @@ beforeEach(function (): void {
     file_put_contents($this->responderRoot . '/routes.php', <<<'PHP'
 <?php
 $routes->addRoute(\Componenta\Http\Router\RouteRecord::get('psr', '/psr', \RouterAppPsrResultAction::class));
+$routes->addRoute(\Componenta\Http\Router\RouteRecord::get('handler', '/handler', \RouterAppPsrHandler::class));
+$routes->addRoute(\Componenta\Http\Router\RouteRecord::get('middleware', '/middleware', \RouterAppPsrMiddleware::class));
 $routes->addRoute(\Componenta\Http\Router\RouteRecord::get('short', '/short', \RouterAppShortCircuitAction::class));
 $routes->addRoute(\Componenta\Http\Router\RouteRecord::get('after', '/after', \RouterAppAfterResultAction::class));
 PHP);
@@ -160,6 +192,16 @@ function interceptedResponderRuntime(string $root, bool $prepared, array $servic
 
     return [$container, static fn (ServerRequestInterface $request): ResponseInterface => $match->process($request, $next)];
 }
+
+it('runs PSR-15 route targets through HTTP interceptors with the current request', function (bool $prepared, string $path, string $method): void {
+    [, $handle] = interceptedResponderRuntime($this->responderRoot, $prepared);
+
+    foreach ([1, 2] as $sequence) {
+        $response = $handle((new ServerRequest('GET', $path))->withAttribute('sequence', $sequence));
+        expect($response->getHeaderLine('X-Sequence'))->toBe((string) $sequence)
+            ->and($response->getHeaderLine('X-Intercepted'))->toBe($method);
+    }
+})->with(['source' => false, 'prepared' => true])->with([['/handler', 'handle'], ['/middleware', 'process']]);
 
 it('keeps PSR results and short-circuit callbacks independent of an unused responder', function (bool $prepared, bool $registered): void {
     $resolved = 0;
